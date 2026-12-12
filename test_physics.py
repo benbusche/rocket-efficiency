@@ -112,6 +112,46 @@ class RocketPhysicsTests(unittest.TestCase):
         simulation.step(0.5)
         self.assertTrue(rocket.grounded)
 
+    def test_nose_and_side_overlaps_cannot_land(self):
+        for angle, platform_x in ((45, -65), (45, -5), (-45, 55), (-45, -5)):
+            with self.subTest(angle=angle, platform_x=platform_x):
+                platform = Platform(platform_x, 0, 10)
+                rocket = RocketState(0, -100, angle_degrees=angle, vertical_speed=100)
+                self.assertLess(min(x for x, _ in rocket.corners()), platform.x + platform.width)
+                self.assertGreater(max(x for x, _ in rocket.corners()), platform.x)
+                self.assertIsNone(rocket.bottom_over(platform))
+                simulation = RocketSimulation(rocket, (platform,), PhysicsConfig(gravity=0))
+                simulation.step(2)
+                self.assertFalse(rocket.grounded)
+                self.assertFalse(rocket.exploded)
+                self.assertAlmostEqual(rocket.y, 100)
+                self.assertAlmostEqual(rocket.vertical_speed, 100)
+
+    def test_partial_bottom_edge_can_land_without_both_feet_over_platform(self):
+        for angle, platform_x, width in ((45, 20, 10), (-45, -30, 10), (45, 40, 5), (-45, -45, 5)):
+            with self.subTest(angle=angle, platform_x=platform_x):
+                platform = Platform(platform_x, 0, width)
+                rocket = RocketState(0, -100, angle_degrees=angle, vertical_speed=100)
+                self.assertIsNotNone(rocket.bottom_over(platform))
+                simulation = RocketSimulation(rocket, (platform,), PhysicsConfig(gravity=0))
+                simulation.step(1)
+                self.assertTrue(rocket.grounded)
+                self.assertFalse(rocket.exploded)
+                self.assertAlmostEqual(rocket.bottom_over(platform), 0)
+
+    def test_support_is_lost_when_only_nose_overlaps(self):
+        platform = Platform(-65, 0, 10)
+        rocket = RocketState(-60, -64)
+        simulation = RocketSimulation(rocket, (platform,))
+        simulation.step()
+        self.assertTrue(rocket.grounded)
+        rocket.x = 0
+        rocket.angle_degrees = 45
+        simulation.step()
+        self.assertFalse(rocket.grounded)
+        self.assertFalse(rocket.exploded)
+        self.assertGreater(rocket.vertical_speed, 0)
+
     def test_zero_gravity_and_already_touching(self):
         simulation = self.drop(0, angle=30, config=PhysicsConfig(gravity=0))
         simulation.step(1)
@@ -216,7 +256,7 @@ class RocketPhysicsTests(unittest.TestCase):
             self.assertEqual(simulation.rocket.angle_degrees, sign * 90)
 
     def test_fast_horizontal_landing_tips_then_explodes(self):
-        simulation = self.drop(0)
+        simulation = self.drop(0, config=PhysicsConfig(horizontal_to_angular_multiplier=2))
         simulation.rocket.vertical_speed = 20
         simulation.rocket.horizontal_speed = 600
         angles = []

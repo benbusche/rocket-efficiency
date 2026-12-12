@@ -16,7 +16,7 @@ MAX_TIP_ANGLE = 80.0
 class PhysicsConfig:
     gravity: float = 600.0  # pixels / second squared
     max_landing_speed: float = 220.0  # pixels / second downward
-    horizontal_to_angular_multiplier: float = 1.0  # degrees / pixel at landing
+    horizontal_to_angular_multiplier: float = 0.5  # degrees / pixel at landing
     landing_angular_damping: float = 8.0  # angular drag coefficient, 1 / second
     upright_strength: float = 240.0  # A in -A * sin(4 * angle), degrees / second squared
     thruster_acceleration: float = 800.0  # pixels / second squared, per engine
@@ -69,17 +69,16 @@ class RocketState:
         )
 
     def bottom_over(self, platform: Platform) -> float | None:
-        """Lowest rectangle point within the platform's horizontal span.
+        """Lowest point on the rocket's bottom edge over the platform.
 
-        Edge intersections avoid false contacts from the empty corners of
-        a rotated bounding box, including partial overlap at platform edges.
+        Only the edge joining the two local bottom corners can land or
+        remain supported. Nose and side overlaps do not count as contact.
         """
-        corners = self.corners()
+        bottom_edge = self.corners()[2:]
         left, right = platform.x, platform.x + platform.width
-        heights = [y for x, y in corners if left <= x <= right]
-        for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
-            if x1 == x2:
-                continue
+        heights = [y for x, y in bottom_edge if left <= x <= right]
+        (x1, y1), (x2, y2) = bottom_edge
+        if x1 != x2:
             for boundary in (left, right):
                 fraction = (boundary - x1) / (x2 - x1)
                 if 0 <= fraction <= 1:
