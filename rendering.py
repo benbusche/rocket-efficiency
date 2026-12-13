@@ -1,5 +1,7 @@
 """Draw the rocket simulation and read player thruster controls."""
 
+import argparse
+import json
 import math
 from pathlib import Path
 from typing import Sequence
@@ -11,6 +13,7 @@ from physics import TIME_STEP, PhysicsConfig, Platform, RocketSimulation, Rocket
 
 SCREEN_SIZE = (1280, 720)
 ASSET_DIR = Path(__file__).resolve().parent / "assets"
+CONFIG_DIR = Path(__file__).resolve().parent / "configs"
 
 
 class SceneRenderer:
@@ -88,7 +91,34 @@ class SceneRenderer:
 
 
 def main() -> None:
-    """Fly with arrow keys, reset with R, and close with Escape."""
+    """Choose manual or autopilot control; R resets and Escape closes."""
+    parser = argparse.ArgumentParser(description="Fly the Rocket Efficiency simulation.")
+    parser.add_argument(
+        "--autopilot", action="store_true",
+        help="use autopilot(rocket, target, config) from autopilot.py instead of arrow keys",
+    )
+    parser.add_argument(
+        "--config", type=Path, metavar="FILE",
+        help="autopilot JSON settings file (requires --autopilot; default: configs/default.json)",
+    )
+    args = parser.parse_args()
+    if args.config is not None and not args.autopilot:
+        parser.error("--config requires --autopilot")
+    autopilot_controller = None
+    autopilot_config = None
+    config_path = args.config if args.config is not None else CONFIG_DIR / "default.json"
+    if args.autopilot:
+        # Manual play works even before the autopilot module is implemented.
+        from autopilot import AutopilotConfig, autopilot as autopilot_controller
+
+        try:
+            settings = json.loads(config_path.read_text(encoding="utf-8"))
+            if not isinstance(settings, dict):
+                raise ValueError("the JSON file must contain an object of parameter names and values")
+            autopilot_config = AutopilotConfig(**settings)
+        except (OSError, ValueError, TypeError) as exc:
+            parser.error(f"cannot load autopilot config '{config_path}': {exc}")
+
     pygame.init()
     try:
         screen = pygame.display.set_mode(SCREEN_SIZE)
@@ -123,6 +153,9 @@ def main() -> None:
         elapsed_seconds = 0.0
         accumulator = 0.0
         explosion_started = None
+        left_thruster = right_thruster = False
+        mode = f"Autopilot ({config_path.stem})" if args.autopilot else "Manual"
+        controls = "R: reset   Esc: quit" if args.autopilot else "Arrows: thrust   R: reset   Esc: quit"
         running = True
         while running:
             frame_seconds = min(clock.tick(60) / 1000.0, 0.1)
@@ -136,6 +169,7 @@ def main() -> None:
                     simulation = new_drop(0)
                     accumulator = 0.0
                     explosion_started = None
+                    left_thruster = right_thruster = False
                 # Debug drop shortcuts: uncomment this block to enable them.
                 # elif event.type == pygame.KEYDOWN and event.key in (pygame.K_r, pygame.K_h):
                 #     simulation = new_drop(220 if event.key == pygame.K_h else 30)
@@ -144,11 +178,18 @@ def main() -> None:
             if not running:
                 break
 
-            keys = pygame.key.get_pressed()
-            left_thruster = keys[pygame.K_RIGHT]
-            right_thruster = keys[pygame.K_LEFT]
+            keys = pygame.key.get_pressed() if not args.autopilot else None
             accumulator += frame_seconds
             while accumulator >= TIME_STEP:
+                if simulation.rocket.exploded:
+                    left_thruster = right_thruster = False
+                elif autopilot_controller is not None:
+                    left_thruster, right_thruster = autopilot_controller(
+                        simulation.rocket, platforms[1], autopilot_config
+                    )
+                else:
+                    left_thruster = keys[pygame.K_RIGHT]
+                    right_thruster = keys[pygame.K_LEFT]
                 simulation.step(left_thruster=left_thruster, right_thruster=right_thruster)
                 accumulator -= TIME_STEP
             if simulation.rocket.exploded and explosion_started is None:
@@ -162,9 +203,9 @@ def main() -> None:
             elif simulation.rocket.grounded:
                 status = "Landed"
             label = font.render(
-                f"{status}   |   Left engine: {'ON' if left_thruster else 'off'}"
+                f"{mode}: {status}   |   Left engine: {'ON' if left_thruster else 'off'}"
                 f"   Right engine: {'ON' if right_thruster else 'off'}"
-                "   |   Arrows: thrust   R: reset   Esc: quit",
+                f"   |   {controls}",
                 True, (230, 230, 230),
             )
             screen.blit(label, (20, 20))

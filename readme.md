@@ -8,6 +8,8 @@ Requires Python 3.10 or newer and Pygame Community Edition (`pygame-ce`). Develo
 
 Clone or download this repository, then open a terminal in the project folder.
 
+After setup, activate the virtual environment and run `python rendering.py` to play:
+
 On Windows (PowerShell):
 
 ```powershell
@@ -26,8 +28,6 @@ python -m pip install -r requirements.txt
 python rendering.py
 ```
 
-After setup, activate the virtual environment and run `python rendering.py` to play again. Keep the `assets/` folder alongside the Python files; the game uses its PNG images.
-
 ## Controls
 
 - **Left arrow:** fire the right thruster to turn left.
@@ -37,6 +37,20 @@ After setup, activate the virtual environment and run `python rendering.py` to p
 - **Escape:** quit.
 
 Hold the keys to keep firing. Thrust follows the direction the rocket faces.
+
+## Autopilot configs
+
+Use `--autopilot` to let `autopilot.py` control the rocket. Select a JSON file with `--config`:
+
+```powershell
+python rendering.py --autopilot
+python rendering.py --autopilot --config configs/gentle.json
+python rendering.py --autopilot --config configs/fast.json
+```
+
+Without `--config`, autopilot mode loads `configs/default.json`, which contains a balanced set controller values. The gentle and fast files are untuned, but both land. Copy a file to make another preset. Keys must match fields in `AutopilotConfig`; omitted fields keep the class defaults. Settings are loaded once at startup, so restart to apply edits. The HUD shows the selected config name.
+
+`--config` requires `--autopilot`. Run `python rendering.py` for manual control.
 
 ## Features
 

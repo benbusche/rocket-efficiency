@@ -1,0 +1,5 @@
+{
+    "min_torque": 1,
+    "pos_kp_a": 0.8,
+    "pos_kd_a": 0.8
+}

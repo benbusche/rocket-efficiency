@@ -1,0 +1,10 @@
+{
+    "hover_height": 100,
+    "min_torque": 1,
+    "kp_v": -2,
+    "kd_v": 1,
+    "kp_a": 10,
+    "kd_a": 5,
+    "pos_kp_a": 0.5,
+    "pos_kd_a": 1
+}
