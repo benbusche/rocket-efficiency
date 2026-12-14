@@ -1,7 +1,6 @@
 """Draw the rocket simulation and read player thruster controls."""
 
 import argparse
-import json
 import math
 from pathlib import Path
 from typing import Sequence
@@ -9,11 +8,13 @@ from typing import Sequence
 import pygame
 
 from physics import TIME_STEP, PhysicsConfig, Platform, RocketSimulation, RocketState
+from scenario import (
+    CONFIG_DIR, PLATFORM_SIZE, ROCKET_SIZE, SCREEN_SIZE,
+    create_simulation, generate_platforms, load_autopilot, pick_random_seed,
+)
 
 
-SCREEN_SIZE = (1280, 720)
 ASSET_DIR = Path(__file__).resolve().parent / "assets"
-CONFIG_DIR = Path(__file__).resolve().parent / "configs"
 
 
 class SceneRenderer:
@@ -37,14 +38,14 @@ class SceneRenderer:
         ).convert_alpha()
         self.platform = pygame.transform.smoothscale(
             self.platform,
-            (self.platform.get_width() // 2, self.platform.get_height() // 2),
+            PLATFORM_SIZE,
         )
         self.rocket = pygame.image.load(
             str(ASSET_DIR / "rocket.png")
         ).convert_alpha()
         self.rocket = pygame.transform.smoothscale(
             self.rocket,
-            (self.rocket.get_width() // 2, self.rocket.get_height() // 2),
+            ROCKET_SIZE,
         )
 
     def draw(
@@ -91,7 +92,7 @@ class SceneRenderer:
 
 
 def main() -> None:
-    """Choose manual or autopilot control; R resets and Escape closes."""
+    """Fly manually or by autopilot; R resets, N changes layout, Escape closes."""
     parser = argparse.ArgumentParser(description="Fly the Rocket Efficiency simulation.")
     parser.add_argument(
         "--autopilot", action="store_true",
@@ -101,22 +102,22 @@ def main() -> None:
         "--config", type=Path, metavar="FILE",
         help="autopilot JSON settings file (requires --autopilot; default: configs/default.json)",
     )
+    parser.add_argument(
+        "--seed", type=int, default=None,
+        help="platform layout seed; omitted means random, 0 uses the original positions",
+    )
     args = parser.parse_args()
     if args.config is not None and not args.autopilot:
         parser.error("--config requires --autopilot")
+    if args.seed is None:
+        args.seed = pick_random_seed()
     autopilot_controller = None
     autopilot_config = None
     config_path = args.config if args.config is not None else CONFIG_DIR / "default.json"
     if args.autopilot:
-        # Manual play works even before the autopilot module is implemented.
-        from autopilot import AutopilotConfig, autopilot as autopilot_controller
-
         try:
-            settings = json.loads(config_path.read_text(encoding="utf-8"))
-            if not isinstance(settings, dict):
-                raise ValueError("the JSON file must contain an object of parameter names and values")
-            autopilot_config = AutopilotConfig(**settings)
-        except (OSError, ValueError, TypeError) as exc:
+            autopilot_controller, autopilot_config = load_autopilot(config_path)
+        except (OSError, ValueError, TypeError, ImportError, AttributeError) as exc:
             parser.error(f"cannot load autopilot config '{config_path}': {exc}")
 
     pygame.init()
@@ -126,26 +127,12 @@ def main() -> None:
         renderer = SceneRenderer(screen)
         clock = pygame.time.Clock()
 
-        width, height = SCREEN_SIZE
-        platform_top = round(height * 0.75)
         platform_width = renderer.platform.get_width()
-        left_center = round(width * 0.2)
-        right_center = round(width * 0.8)
-        platforms = (
-            Platform(left_center - platform_width // 2, platform_top, platform_width),
-            Platform(right_center - platform_width // 2, platform_top, platform_width),
-        )
+        platforms = generate_platforms(args.seed, platform_width)
         config = PhysicsConfig()  # Tune gravity, landing speed, and engine strength here.
 
         def new_drop(clearance: float) -> RocketSimulation:
-            rocket = RocketState(
-                x=left_center, y=0,
-                width=renderer.rocket.get_width(),
-                height=renderer.rocket.get_height(),
-                angle_degrees=0,
-            )
-            rocket.y = platform_top - rocket.bottom_over(platforms[0]) - clearance
-            return RocketSimulation(rocket, platforms, config)
+            return create_simulation(platforms, config, clearance)
 
         simulation = new_drop(0)
         font = pygame.font.Font(None, 24)
@@ -155,7 +142,9 @@ def main() -> None:
         explosion_started = None
         left_thruster = right_thruster = False
         mode = f"Autopilot ({config_path.stem})" if args.autopilot else "Manual"
-        controls = "R: reset   Esc: quit" if args.autopilot else "Arrows: thrust   R: reset   Esc: quit"
+        controls = "R: reset   N: new layout   Esc: quit"
+        if not args.autopilot:
+            controls = "Arrows: thrust   " + controls
         running = True
         while running:
             frame_seconds = min(clock.tick(60) / 1000.0, 0.1)
@@ -165,7 +154,10 @@ def main() -> None:
                     running = False
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     running = False
-                elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                elif event.type == pygame.KEYDOWN and event.key in (pygame.K_r, pygame.K_n):
+                    if event.key == pygame.K_n:
+                        args.seed = pick_random_seed(args.seed)
+                        platforms = generate_platforms(args.seed, platform_width)
                     simulation = new_drop(0)
                     accumulator = 0.0
                     explosion_started = None
@@ -210,7 +202,8 @@ def main() -> None:
             )
             screen.blit(label, (20, 20))
             fuel_label = font.render(
-                f"Fuel used: {simulation.rocket.fuel_used}", True, (230, 230, 230)
+                f"Fuel used: {simulation.rocket.fuel_used}   |   Seed: {args.seed}",
+                True, (230, 230, 230),
             )
             screen.blit(fuel_label, (20, 48))
             pygame.display.flip()

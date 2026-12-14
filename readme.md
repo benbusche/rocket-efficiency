@@ -2,6 +2,14 @@
 
 Pilot a two-thruster rocket from one platform to another. Try to use as little fuel as possible. My high score is 218.
 
+Or, let the autopilot fly, using two PD control systems for the height and angle. K value s are configurable through JSON files.
+
+
+
+https://github.com/user-attachments/assets/22a8429e-b23e-4a0a-a2db-23398cdd1c7a
+
+
+
 ## Run
 
 Requires Python 3.10 or newer and Pygame Community Edition (`pygame-ce`). Developed with Python 3.14 and pygame-ce 2.5.8.

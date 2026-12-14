@@ -98,6 +98,11 @@ class RocketSimulation:
         self.config = config if config is not None else PhysicsConfig()
         self._support: Platform | None = None
 
+    @property
+    def support_platform(self) -> Platform | None:
+        """The platform currently supporting the rocket, or None in flight."""
+        return self._support if self.rocket.grounded else None
+
     def _explode(self) -> None:
         self.rocket.exploded = True
         self.rocket.grounded = False
