@@ -13,7 +13,7 @@ https://github.com/user-attachments/assets/22a8429e-b23e-4a0a-a2db-23398cdd1c7a
 
 ## Run
 
-Requires Python 3.10 or newer and Pygame Community Edition (`pygame-ce`). Developed with Python 3.14 and pygame-ce 2.5.8.
+Requires Python 3.10 or newer to be installed. Pygame Community Edition (`pygame-ce`) will be installed as a requirement. Developed with Python 3.14 and pygame-ce 2.5.8.
 
 Clone or download this repository, then open a terminal in the project folder.
 
@@ -63,7 +63,7 @@ Without `--config`, autopilot mode loads `configs/default.json`, which contains 
 
 ## Large Trials
 
-Rather than rendering the simulation with rendering.py, run `python run_trials.py` to simulate many trials. Data is automatically shown and exported as into a SQLite database. This mode has many arguments to change how the simulation is run, see them all by running `python run_trials.py --help`.
+Rather than rendering the simulation with rendering.py, run `python run_trials.py` to simulate many trials. Data is automatically shown and exported as into a SQLite database. This mode has many arguments to change how the simulation is run and exported, see them all by running `python run_trials.py --help`. ``--csv`` requires a file path to be specified, for example, `python run_trials.py --show --batch 1 --csv batch1.csv` will create batch1.csv in the data folder by default.
 
 Running the default config on seeds 1-1000 yields 98.4% landing rate, with only 16 crashes. See one of them by running `python rendering.py --autopilot --seed 15`. The average fuel use was an impressive 374.2, with a min of 309 and a max of 887 (seed 618 shows a weakness in takeoff which caused excess fuel usage).
 
@@ -85,4 +85,4 @@ Run the physics tests with `python -m unittest -v`.
 
 ## Roadmap
 
-Next step: train a machine learning model to play the game. Add variable platform positions to prevent overfitting.
+Next step: train a machine learning model to play the game.
