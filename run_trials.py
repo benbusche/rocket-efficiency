@@ -14,6 +14,14 @@ from physics import TIME_STEP, PhysicsConfig
 from scenario import CONFIG_DIR, create_simulation, generate_platforms, load_autopilot
 
 
+DATA_DIR = Path(__file__).resolve().parent / "data"
+
+
+def resolve_data_path(path: Path) -> Path:
+    """Keep bare output filenames in local data; respect explicit paths."""
+    return DATA_DIR / path if not path.is_absolute() and path.parent == Path('.') else path
+
+
 @dataclass(frozen=True)
 class TrialResult:
     seed: int
@@ -171,6 +179,7 @@ def show_results(connection: sqlite3.Connection, batch_id: int | None, limit: in
 
 
 def export_csv(connection: sqlite3.Connection, batch_id: int, path: Path) -> None:
+    path = resolve_data_path(path)
     rows = connection.execute(
         """SELECT t.batch_id, t.trial_number, t.seed, t.outcome, t.fuel_used, t.steps,
                   t.steps * b.time_step AS simulated_seconds,
@@ -194,12 +203,16 @@ def main() -> int:
     parser.add_argument("--start-seed", type=int, default=1, help="first seed; trials use consecutive seeds (default: 1)")
     parser.add_argument("--max-fuel", type=int, default=2000, help="stop when fuel used exceeds this value")
     parser.add_argument("--max-seconds", type=float, default=60, help="maximum simulated seconds per trial (default: 60)")
-    parser.add_argument("--db", type=Path, default=Path("results.sqlite3"))
+    parser.add_argument(
+        "--db", type=Path, default=Path("results.sqlite3"),
+        help="SQLite path; bare filenames use the project's data/ folder (default: data/results.sqlite3)",
+    )
     parser.add_argument("--show", action="store_true", help="inspect saved results without running trials")
     parser.add_argument("--batch", type=int, help="batch to inspect with --show (default: latest)")
     parser.add_argument("--limit", type=int, default=20, help="number of saved trials to display")
-    parser.add_argument("--csv", type=Path, help="export the selected/new batch to CSV")
+    parser.add_argument("--csv", type=Path, help="export to CSV; bare filenames use the project's data/ folder")
     args = parser.parse_args()
+    args.db = resolve_data_path(args.db)
     if args.trials < 1 or args.limit < 1 or args.max_fuel < 0 or not math.isfinite(args.max_seconds) or args.max_seconds <= 0:
         parser.error("trials/limit/max-seconds must be positive; max-fuel must be nonnegative")
     if args.batch is not None and not args.show:

@@ -52,6 +52,28 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(first.rocket, second.rocket)
             self.assertEqual(first.rocket.bottom_over(first.platforms[0]), first.platforms[0].top)
 
+    def test_bare_output_names_use_local_data_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder) / 'data'
+            with patch.object(run_trials, 'DATA_DIR', data):
+                self.assertEqual(run_trials.resolve_data_path(Path('results.sqlite3')), data / 'results.sqlite3')
+                self.assertEqual(run_trials.resolve_data_path(Path('results.csv')), data / 'results.csv')
+                explicit = Path('exports/results.csv')
+                self.assertEqual(run_trials.resolve_data_path(explicit), explicit)
+                absolute = Path(folder) / 'elsewhere.csv'
+                self.assertEqual(run_trials.resolve_data_path(absolute), absolute)
+
+    def test_default_cli_database_and_csv_are_created_in_data_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder) / 'data'
+            argv = ['run_trials.py', '--trials', '1', '--max-fuel', '0', '--max-seconds', '0.02', '--csv', 'results.csv']
+            with patch.object(run_trials, 'DATA_DIR', data), patch.object(sys, 'argv', argv), redirect_stdout(io.StringIO()):
+                self.assertEqual(run_trials.main(), 0)
+            self.assertTrue((data / 'results.sqlite3').is_file())
+            self.assertTrue((data / 'results.csv').is_file())
+            with patch.object(run_trials, 'DATA_DIR', data), patch.object(sys, 'argv', ['run_trials.py', '--show']), redirect_stdout(io.StringIO()):
+                self.assertEqual(run_trials.main(), 0)
+
     def test_sitting_on_start_platform_times_out_instead_of_succeeding(self):
         result = run_trials.run_trial(no_thrust, self.config, 0, max_seconds=3 * TIME_STEP)
         self.assertEqual(result.outcome, "timeout")

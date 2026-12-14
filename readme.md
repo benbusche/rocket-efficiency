@@ -63,7 +63,7 @@ Without `--config`, autopilot mode loads `configs/default.json`, which contains 
 
 ## Large Trials
 
-Rather than rendering the simulation with rendering.py, run `python run_trials.py` to simulate many trials. Data is automatically shown and exported as into a SQLite database. This mode has many arguments to change how the simulation is run, see them all by running `python run_trials.py --help`.
+Rather than rendering the simulation with rendering.py, run `python run_trials.py` to simulate many trials. Data is automatically shown and exported as into a SQLite database. This mode has many arguments to change how the simulation is run and exported, see them all by running `python run_trials.py --help`. ``--csv`` requires a file path to be specified, for example, `python run_trials.py --show --batch 1 --csv batch1.csv` will create batch1.csv in the data folder by default.
 
 Running the default config on seeds 1-1000 yields 98.4% landing rate, with only 16 crashes. See one of them by running `python rendering.py --autopilot --seed 15`. The average fuel use was an impressive 374.2, with a min of 309 and a max of 887 (seed 618 shows a weakness in takeoff which caused excess fuel usage).
 
