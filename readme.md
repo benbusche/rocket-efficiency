@@ -2,8 +2,9 @@
 
 Pilot a two-thruster rocket from one platform to another. Try to use as little fuel as possible. My high score is 218.
 
-Or, let the autopilot fly, using two PD control systems for the height and angle. K value s are configurable through JSON files.
+Or, let the autopilot fly, using two PD control systems for the height and angle. K value s are configurable through JSON files. Just include `--autopilot` as an argument after `python rendering.py`.
 
+Interested in data? Simulate thousands of autopilot flights on randomized seeds quickly with `run_trials.py`. The default config averaged 374.2 fuel usage with 98.4% success rate over the first 1000 seeds. More info below.
 
 
 https://github.com/user-attachments/assets/22a8429e-b23e-4a0a-a2db-23398cdd1c7a
@@ -36,7 +37,7 @@ python -m pip install -r requirements.txt
 python rendering.py
 ```
 
-## Controls
+## Manual Controls
 
 - **Left arrow:** fire the right thruster to turn left.
 - **Right arrow:** fire the left thruster to turn right.
@@ -60,16 +61,24 @@ Without `--config`, autopilot mode loads `configs/default.json`, which contains 
 
 `--config` requires `--autopilot`. Run `python rendering.py` for manual control.
 
-## Features
+## Large Trials
 
-The rocket will explode if it has too much vertical speed coming into the platform. Too much horizontal speed will cause the rocket to tip over on landing. Below 45 degrees, the landing response helps it upright; beyond 45 degrees, it tips outward and explodes at the configured tip limit. Go for a smooth landing.
+Rather than rendering the simulation with rendering.py, run `python run_trials.py` to simulate many trials. Data is automatically shown and exported as into a SQLite database. This mode has many arguments to change how the simulation is run, see them all by running `python run_trials.py --help`.
 
-The **Fuel used** counter at the top tracks each attempt. Each active thruster uses 1 fuel per simulation step (120 steps per second); both together use 2. Land on the right platform and compare your fuel total. Lower is better.
+Running the default config on seeds 1-1000 yields 98.4% landing rate, with only 16 crashes. See one of them by running `python rendering.py --autopilot --seed 15`. The average fuel use was an impressive 374.2, with a min of 309 and a max of 887 (seed 618 shows a weakness in takeoff which caused excess fuel usage).
+
+The fast config was more successful, with a 99.0% landing rate. The 1% consisted of 7 crashes and 3 fuel exhaustions. However, the average fuel use was much higher at 834.1, but with a very impressive minimum of 221. See the magic with `python rendering.py --autopilot --config .\configs\fast.json --seed 62`.
+
+The gentle config was a little too wasteful, with 359/1000 trials resulting in fuel exhaustion with the default 2000 fuel maximum. Of the 635 successful landings, the minimum fuel usage was 700 and the average was 926.3.
+
 
 ## Development
 
 - `physics.py`: simulation, collision detection, and tuning parameters (`PhysicsConfig` and `MAX_TIP_ANGLE`).
 - `rendering.py`: Pygame display and keyboard controls.
+- `autopilot.py`: Autopilot controller. Simply takes a simulation state and returns inputs based on PD control.
+- `scenario.py`: Shared functions for setting up the simulation, including randomizing platform positions loading the autopilot config.
+- `run_trials.py`: Run large batches of trials without rendering for data analysis and performance evaluation.
 - `assets/`: PNG textures and editable GIMP `.xcf` source files.
 
 Run the physics tests with `python -m unittest -v`.

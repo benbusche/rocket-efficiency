@@ -30,11 +30,7 @@ def run_trial(
     max_seconds: float = 60.0,
     physics_config: PhysicsConfig | None = None,
 ) -> TrialResult:
-    """Stop immediately on target contact, crash, excess fuel, or timeout.
-
-    The initial/left platform never counts as success. Crash and fuel failure
-    take priority if they happen on the same step as destination contact.
-    """
+    # Stop immediately on landing, crash, excess fuel, or timeout.
     if max_fuel < 0 or not math.isfinite(max_seconds) or max_seconds <= 0:
         raise ValueError("max_fuel must be nonnegative and max_seconds finite and positive")
     platforms = generate_platforms(seed)
